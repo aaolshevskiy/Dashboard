@@ -244,6 +244,16 @@ body{
 .obj-card.completed{opacity:.5;}
 .obj-card.not-inwork{background:#f2f2f7;}
 .obj-card.has-overdue{background:#fff0ef;}
+.arch-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px;border-bottom:1px solid var(--border);cursor:pointer}
+.arch-item:active{background:var(--surface3)}
+.arch-name{font-size:17px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arch-sub{font-size:12px;color:var(--text4);margin-top:2px}
+.arch-chev{font-size:22px;color:var(--text4)}
+.arch-card-wrap .obj-card{margin:0;width:100%;box-shadow:none;border:1px solid var(--border);cursor:default}
+.arch-actions{display:flex;gap:10px;justify-content:space-between;margin-top:14px;flex-wrap:wrap}
+.obj-card.arch-view .obj-add-note,.obj-card.arch-view .cl-done-banner,.obj-card.arch-view .obj-note-del,.obj-card.arch-view .fin-flag,.obj-card.arch-view .fin-cal{display:none!important}
+.obj-card.arch-view.cl-complete .obj-notes-list{display:flex!important}
+.obj-card.arch-view .obj-note-text{pointer-events:none}
 /* Усі пункти чек-листа виконані: зелена картка, замість заміток — «ЗАКІНЧЕНО ✓» */
 .cl-done-banner{display:none;align-items:center;justify-content:center;gap:10px;margin:14px 0 8px;font-size:20px;font-weight:800;letter-spacing:.12em;color:#1f9d48}
 .cl-done-banner svg{width:28px;height:28px;flex-shrink:0}
@@ -984,6 +994,7 @@ body.readonly .card-checklist-body { display: none !important; }
   </div>
   <button class="btn edit-only" onclick="openChecklistSettings()">☑ Чеклист</button>
   <button class="btn edit-only" onclick="openHistory()">📋 Історія</button>
+  <button class="btn edit-only" id="archiveBtn" onclick="openArchive()">🗄 Архів</button>
   <button class="btn btn-primary edit-only" onclick="openAddModal()">+ Додати об'єкт</button>
 </div>
 
@@ -1164,6 +1175,17 @@ body.readonly .card-checklist-body { display: none !important; }
   </div>
 </div>
 
+<!-- ARCHIVE -->
+<div class="overlay" id="archiveModal">
+  <div class="modal" style="width:640px">
+    <div class="modal-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span id="archTitle">Архів</span>
+      <button class="btn-cancel" style="padding:2px 8px" onclick="closeArchive()">✕</button>
+    </div>
+    <div id="archiveBody"></div>
+  </div>
+</div>
+
 <!-- HISTORY -->
 <div class="overlay" id="historyModal">
   <div class="modal" style="width:540px">
@@ -1291,6 +1313,8 @@ function authClick(){
 // ── STATE ──
 // ── STATE ──
 let objects=[], stickyNotes=[], editIdx=null, noteCtx=null;
+let archivedObjects=[]; // архів: картки повністю збережені на сервері, лише з прапорцем _archived у closedFlagsJson
+const _archOverride={}; // id → {v,t,at}: локальне рішення «в архів / з архіву» має пріоритет над застарілою відповіддю сервера
 let actionLog=[];
 
 // ── CHECKLIST STATE ──
@@ -1539,6 +1563,8 @@ function parseObj(o){
   if(!parsed.photosUrl) parsed.photosUrl=(_serverFlags&&typeof _serverFlags==='object'&&_serverFlags._photosUrl)?String(_serverFlags._photosUrl):'';
   if(!parsed.purchCol) parsed.purchCol=(_serverFlags&&typeof _serverFlags==='object'&&_serverFlags._purchCol)?String(_serverFlags._purchCol):'';
   if(!parsed.furnDate) parsed.furnDate=(_serverFlags&&typeof _serverFlags==='object'&&_serverFlags._furnDate)?String(_serverFlags._furnDate):'';
+  parsed.archived=(typeof o.archived==='boolean')?o.archived:!!(parsed._closedFlags&&parsed._closedFlags._archived);
+  parsed.archivedAt=String((parsed._closedFlags&&parsed._closedFlags._archivedAt)||o.archivedAt||'');
   if(!parsed.ofertaUrl) parsed.ofertaUrl='';
   if(!parsed.ratyfikacjaUrl) parsed.ratyfikacjaUrl='';
   if(!parsed.moneyUrl) parsed.moneyUrl='';
@@ -1570,7 +1596,7 @@ const SNAPSHOT_KEY='crm_snapshot_v3'; // v3: reset після переплута
 function saveSnapshot(){
   try{
     localStorage.setItem(SNAPSHOT_KEY,JSON.stringify({
-      objects,stickyNotes,
+      objects,stickyNotes,archivedObjects,
       clItems:_clItems,clChecks:_clChecks,
       ts:Date.now()
     }));
@@ -1585,6 +1611,7 @@ function loadSnapshot(){
     if(!snap||!Array.isArray(snap.objects))return false;
     // Run parseObj to ensure proper typing and deep-copy of notes arrays
     objects=snap.objects.map(o=>parseObj(o));
+    archivedObjects=(Array.isArray(snap.archivedObjects)?snap.archivedObjects:[]).map(o=>parseObj(o));
     stickyNotes=(Array.isArray(snap.stickyNotes)?snap.stickyNotes:[]).map(sn=>{
       const s={...sn};
       s.notes=Array.isArray(sn.notes)?sn.notes.map(n=>({...n})):[];
@@ -1659,6 +1686,21 @@ async function apiGet(){
         const sid=String(serverObj.id);
         return _pendingSaveIds.has(sid) ? (memById[sid]||serverObj) : serverObj;
       });
+    }
+    { // архівні картки — окремо від дашборда (локальне рішення діє 90 с, поки сервер наздожене)
+      const _arch=[];
+      ob=ob.filter(o=>{
+        const ov=_archOverride[String(o.id)];let a=!!o.archived;
+        if(ov&&Date.now()-ov.t<90000){
+          a=ov.v;
+          o._closedFlags=Object.assign({},o._closedFlags||{},a?{_archived:true,_archivedAt:ov.at}:{_archived:false});
+          o.archivedAt=a?ov.at:'';
+        }
+        o.archived=a;
+        if(a){_arch.push(o);return false;}
+        return true;
+      });
+      archivedObjects=_arch;
     }
     objects=ob;stickyNotes=st;
     // «Мої задачі» має бути одна: дублі зливаємо (замітки переносяться), зайві видаляємо; стару назву міняємо на нову
@@ -1944,6 +1986,7 @@ function sortObjects(){
 // ── RENDER OBJECTS ──
 function render(){
   try{_renderObjects();}catch(e){console.error('render error:',e);}
+  updateArchiveBtn();
   // Load progress after DOM is ready (non-blocking)
   setTimeout(loadProgress,0);
 }
@@ -2428,10 +2471,10 @@ function buildCard(o,i){
   const editBtn=document.createElement('button');editBtn.textContent='✏';editBtn.title='Редагувати';
   editBtn.className='edit-only';
   editBtn.onclick=()=>openEditModal(o.id);
-  const delBtn=document.createElement('button');delBtn.textContent='✕';delBtn.title='Видалити';
+  const delBtn=document.createElement('button');delBtn.textContent='✕';delBtn.title='Перенести в архів';
   delBtn.className='edit-only';
   delBtn.style.color='var(--red)';
-  delBtn.onclick=()=>deleteCard(o.id);
+  delBtn.onclick=()=>archiveCard(o.id);
   addRow.appendChild(inp);addRow.appendChild(btn);addRow.appendChild(dtToggle);addRow.appendChild(editBtn);addRow.appendChild(delBtn);addRow.appendChild(dtWrap);
   addRow.style.marginTop='auto';addRow.style.paddingTop='6px';
   // Prevent drag when interacting with inputs
@@ -3087,6 +3130,94 @@ async function saveCard(){
 }
 
 // ── DELETE CARD ──
+function _archDate(iso){const d=new Date(iso);return isNaN(d)?'':d.getDate()+'.'+(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2);}
+function updateArchiveBtn(){const b=document.getElementById('archiveBtn');if(b)b.textContent='🗄 Архів'+(archivedObjects.length?' ('+archivedObjects.length+')':'');}
+async function archiveCard(objId){
+  if(!_requireEdit()) return;
+  const i=objects.findIndex(o=>String(o.id)===String(objId));
+  if(i<0)return;
+  const o=objects[i];
+  if(isOwnCard(o)){alert('Картку «Мої задачі» в архів перенести не можна.');return;}
+  if(!confirm('Перенести «'+o.name+'» в архів?'))return;
+  const at=new Date().toISOString();
+  o.archived=true;o.archivedAt=at;
+  o._closedFlags=Object.assign({},o._closedFlags||{},{_archived:true,_archivedAt:at});
+  _closedFlagsCache[o.id]=o._closedFlags;_flagsLocalTs[o.id]=Date.now();saveClosedFlagsCache();
+  _archOverride[String(o.id)]={v:true,t:Date.now(),at};
+  objects.splice(i,1);archivedObjects.push(o);
+  render();renderNotes();renderOverdueZone();updateArchiveBtn();saveSnapshot();
+  try{await apiSaveQueued(o);}catch(e){console.error(e);}
+}
+async function restoreArchived(objId){
+  if(!_requireEdit()) return;
+  const i=archivedObjects.findIndex(o=>String(o.id)===String(objId));
+  if(i<0)return;
+  const o=archivedObjects[i];
+  o.archived=false;o.archivedAt='';
+  o._closedFlags=Object.assign({},o._closedFlags||{},{_archived:false});
+  _closedFlagsCache[o.id]=o._closedFlags;_flagsLocalTs[o.id]=Date.now();saveClosedFlagsCache();
+  _archOverride[String(o.id)]={v:false,t:Date.now(),at:''};
+  archivedObjects.splice(i,1);objects.push(o);sortObjects();
+  render();renderNotes();renderOverdueZone();updateArchiveBtn();saveSnapshot();
+  closeArchive();
+  try{await apiSaveQueued(o);}catch(e){console.error(e);}
+}
+async function purgeArchived(objId){
+  if(!_requireEdit()) return;
+  const i=archivedObjects.findIndex(o=>String(o.id)===String(objId));
+  if(i<0)return;
+  const o=archivedObjects[i];
+  if(!confirm('Видалити «'+o.name+'» назавжди? Відновити можна буде лише з «Історії».'))return;
+  addHistory({type:'obj',label:o.name,data:{...o,notes:(o.notes||[]).map(n=>({...n}))}});
+  archivedObjects.splice(i,1);updateArchiveBtn();saveSnapshot();
+  openArchive();
+  try{await apiDelete(o.id);}catch(e){console.error(e);}
+}
+function closeArchive(){document.getElementById('archiveModal').classList.remove('open');}
+function openArchive(){
+  const body=document.getElementById('archiveBody');
+  document.getElementById('archTitle').textContent='Архів';
+  body.innerHTML='';
+  if(!archivedObjects.length){
+    body.innerHTML='<div style="font-size:17px;color:var(--text4);font-style:italic;padding:12px 0">В архіві поки нічого немає</div>';
+  }else{
+    const list=archivedObjects.slice().sort((a,b)=>String(b.archivedAt||'').localeCompare(String(a.archivedAt||'')));
+    list.forEach(o=>{
+      const it=document.createElement('div');it.className='arch-item';
+      const nm=document.createElement('div');nm.className='arch-name';nm.textContent=o.name||'—';
+      const sub=document.createElement('div');sub.className='arch-sub';
+      const parts=[];
+      if(o.archivedAt)parts.push('в архіві з '+_archDate(o.archivedAt));
+      const ds=fmtDate(o.dateStart),de=fmtDate(o.dateEnd);
+      if(ds||de)parts.push((ds||'…')+' → '+(de||'…'));
+      sub.textContent=parts.join(' · ');
+      const box=document.createElement('div');box.style.minWidth='0';box.appendChild(nm);box.appendChild(sub);
+      const ar=document.createElement('span');ar.className='arch-chev';ar.textContent='›';
+      it.appendChild(box);it.appendChild(ar);
+      it.onclick=()=>openArchivedCard(o.id);
+      body.appendChild(it);
+    });
+  }
+  document.getElementById('archiveModal').classList.add('open');
+}
+function openArchivedCard(objId){
+  const o=archivedObjects.find(x=>String(x.id)===String(objId));
+  if(!o)return;
+  const body=document.getElementById('archiveBody');
+  body.innerHTML='';
+  document.getElementById('archTitle').textContent='Архів';
+  const back=document.createElement('button');back.className='btn-cancel';back.textContent='← Назад до архіву';back.style.marginBottom='12px';
+  back.onclick=openArchive;
+  body.appendChild(back);
+  const wrap=document.createElement('div');wrap.className='arch-card-wrap';
+  try{const c=buildCard(o,0);c.classList.add('arch-view');c.removeAttribute('draggable');wrap.appendChild(c);}catch(e){wrap.textContent=o.name||'?';console.error(e);}
+  body.appendChild(wrap);
+  const bar=document.createElement('div');bar.className='arch-actions';
+  const rs=document.createElement('button');rs.className='btn-save';rs.textContent='↩ Повернути на дашборд';rs.onclick=()=>restoreArchived(o.id);
+  const del=document.createElement('button');del.className='btn-cancel';del.style.cssText='color:var(--red);background:var(--red-bg)';del.textContent='🗑 Видалити назавжди';del.onclick=()=>purgeArchived(o.id);
+  bar.appendChild(rs);bar.appendChild(del);body.appendChild(bar);
+}
+
 async function deleteCard(objId){
   if(!_requireEdit()) return;
   const i=objects.findIndex(o=>String(o.id)===String(objId));
