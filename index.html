@@ -1144,7 +1144,7 @@ body.readonly .card-checklist-body { display: none !important; }
           </select>
         </div>
       </div>
-      <div class="form-row" id="nm-kd-row"><label>Дата в канбані</label>
+      <div class="form-row" id="nm-kd-row"><label>Дата в Ганті</label>
         <div class="note-edit-date-row"><input id="nm-kdate" type="date" autocomplete="off"></div>
       </div>
       <div class="form-row"><label>Створено</label><span id="nm-created" style="flex:1;text-align:right;font-size:15px;color:var(--text3)">—</span></div>
@@ -1199,7 +1199,7 @@ body.readonly .card-checklist-body { display: none !important; }
 <div class="overlay" id="ganttModal">
   <div class="modal" style="width:860px;max-width:calc(100vw - 24px)">
     <div class="modal-title" style="display:flex;justify-content:space-between;align-items:center">
-      <span id="ganttTitle">Канбан</span>
+      <span id="ganttTitle">Гант</span>
       <button class="btn-cancel" style="padding:2px 8px" onclick="closeGantt()">✕</button>
     </div>
     <div id="ganttBody"></div>
@@ -2435,7 +2435,7 @@ function buildCard(o,i){
       dates.innerHTML=(ds||'')+(ds&&de?' <span style="opacity:.45">→</span> ':'')+(de||'');
       row.appendChild(dates);
     }
-    {const gb=document.createElement('button');gb.className='obj-gantt-btn';gb.type='button';gb.textContent='📊 Канбан';gb.title='Діаграма Ганта: шлях об\'єкта й замітки з датою в канбані';
+    {const gb=document.createElement('button');gb.className='obj-gantt-btn';gb.type='button';gb.textContent='📊 Гант';gb.title='Діаграма Ганта: шлях об\'єкта й замітки з датою в Ганті';
      gb.onclick=ev=>{ev.stopPropagation();openGantt(o.id);};
      gb.addEventListener('mousedown',e=>e.stopPropagation());gb.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
      row.appendChild(gb);}
@@ -2501,7 +2501,7 @@ function buildCard(o,i){
   kdWrap.style.cssText='display:flex;align-items:center;gap:6px;width:100%;font-size:12px;color:var(--text4)';
   const kdIn=document.createElement('input');kdIn.type='date';kdIn.className='kd';
   kdIn.style.cssText=dtDate.style.cssText;
-  kdWrap.appendChild(document.createTextNode('Дата в канбані'));kdWrap.appendChild(kdIn);
+  kdWrap.appendChild(document.createTextNode('Дата в Ганті'));kdWrap.appendChild(kdIn);
   dtWrap.appendChild(kdWrap);
   dtToggle.onclick=()=>{
     const vis=dtWrap.style.display==='flex';
@@ -3180,7 +3180,7 @@ async function saveCard(){
 }
 
 // ── DELETE CARD ──
-// ── ДІАГРАМА ГАНТА (шлях об'єкта + замітки з «датою в канбані») ──
+// ── ДІАГРАМА ГАНТА (шлях об'єкта + замітки з «датою в Ганті») ──
 function _toDay(raw){
   if(!raw)return null;raw=String(raw);
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
@@ -3201,7 +3201,7 @@ function openGantt(objId){
   const span=Math.max(max-min,DAY*7);
   const pct=d=>((d-min)/span*100);
   const MONTHS=['січ','лют','бер','кві','тра','чер','лип','сер','вер','жов','лис','гру'];
-  document.getElementById('ganttTitle').textContent='Канбан · '+(o.name||'');
+  document.getElementById('ganttTitle').textContent='Гант · '+(o.name||'');
   const body=document.getElementById('ganttBody');body.innerHTML='';
   const wrap=document.createElement('div');wrap.className='gt-wrap';
   const gt=document.createElement('div');gt.className='gt';
@@ -3248,7 +3248,7 @@ function openGantt(objId){
   const tlHold=document.createElement('div');tlHold.style.cssText='position:absolute;top:0;bottom:0;left:190px;right:0;pointer-events:none';
   tl.style.left=pct(td)+'%';tlHold.appendChild(tl);gt.appendChild(tlHold);
   wrap.appendChild(gt);body.appendChild(wrap);
-  if(!ms.length){const em=document.createElement('div');em.className='gt-empty';em.textContent='Додайте до замітки «Дату в канбані» — вона з\'явиться тут ромбиком у потрібному місці.';body.appendChild(em);}
+  if(!ms.length){const em=document.createElement('div');em.className='gt-empty';em.textContent='Додайте до замітки «Дату в Ганті» — вона з\'явиться тут ромбиком у потрібному місці.';body.appendChild(em);}
   if(!s||!e){const em=document.createElement('div');em.className='gt-empty';em.textContent='Щоб бачити смугу шляху, вкажіть дати початку та завершення в редагуванні картки.';body.appendChild(em);}
   document.getElementById('ganttModal').classList.add('open');
 }
