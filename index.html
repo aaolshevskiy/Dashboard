@@ -244,8 +244,10 @@ body{
 .obj-card.completed{opacity:.5;}
 .obj-card.not-inwork{background:#f2f2f7;}
 .obj-card.has-overdue{background:#fff0ef;}
-.obj-gantt-btn{font-family:inherit;font-size:11px;color:var(--text3);background:var(--surface3,rgba(128,128,128,.12));border:none;border-radius:8px;padding:2px 8px;cursor:pointer;flex-shrink:0}
-.obj-gantt-btn:active{opacity:.6}
+.obj-gantt-ico{display:flex;align-items:center;flex-shrink:0;margin-left:auto;background:none;border:none;cursor:pointer;padding:2px 4px;border-radius:6px;color:var(--text4);-webkit-tap-highlight-color:transparent;-webkit-appearance:none}
+.obj-gantt-ico:hover,.obj-gantt-ico:active{color:var(--text2);background:var(--surface3)}
+.obj-gantt-ico+.card-checklist-toggle{margin-left:2px}
+body.readonly .obj-gantt-ico{display:none!important}
 .gt-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .gt{min-width:640px;position:relative}
 .gt-row{display:flex;align-items:center;min-height:34px;border-bottom:1px solid var(--border)}
@@ -2280,6 +2282,14 @@ function buildCard(o,i){
     nameRow.appendChild(toggle);
     clBodyElem=body;
   }
+  if(!isOwn){ // іконка діаграми Ганта — поруч із кільцем чек-листа
+    const gb=document.createElement('button');gb.type='button';gb.className='obj-gantt-ico';gb.title='Діаграма Ганта';gb.setAttribute('aria-label','Діаграма Ганта');
+    gb.innerHTML='<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 2.5v15"/><rect x="5.5" y="4" width="7" height="3" rx="1.5" fill="currentColor" stroke="none"/><rect x="8.5" y="8.5" width="8" height="3" rx="1.5" fill="currentColor" stroke="none"/><rect x="6" y="13" width="5.5" height="3" rx="1.5" fill="currentColor" stroke="none"/></svg>';
+    gb.onclick=ev=>{ev.stopPropagation();openGantt(o.id);};
+    ['mousedown','touchstart'].forEach(ev=>gb.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));
+    const t=nameRow.querySelector('.card-checklist-toggle');
+    if(t)nameRow.insertBefore(gb,t);else nameRow.appendChild(gb);
+  }
 
   card.appendChild(nameRow);
   if(clBodyElem) card.appendChild(clBodyElem);
@@ -2435,10 +2445,6 @@ function buildCard(o,i){
       dates.innerHTML=(ds||'')+(ds&&de?' <span style="opacity:.45">→</span> ':'')+(de||'');
       row.appendChild(dates);
     }
-    {const gb=document.createElement('button');gb.className='obj-gantt-btn';gb.type='button';gb.textContent='📊 Гант';gb.title='Діаграма Ганта: шлях об\'єкта й замітки з датою в Ганті';
-     gb.onclick=ev=>{ev.stopPropagation();openGantt(o.id);};
-     gb.addEventListener('mousedown',e=>e.stopPropagation());gb.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
-     row.appendChild(gb);}
     {const fz=_furnZone(o);fz.id='furn-zone-'+o.id;row.appendChild(fz);}
     card.appendChild(row);
   }
@@ -3517,7 +3523,7 @@ function updateProgressFlags(o){
   const ds=fmtDate(o.dateStart),de=fmtDate(o.dateEnd);
   const hasDates=!!(ds||de);
   // Очищаємо тільки прапорці, не чіпаємо .obj-card-dates
-  Array.from(row.children).forEach(ch=>{ if(!ch.classList.contains('obj-card-dates')&&!ch.classList.contains('obj-furn')&&!ch.classList.contains('obj-gantt-btn')) ch.remove(); });
+  Array.from(row.children).forEach(ch=>{ if(!ch.classList.contains('obj-card-dates')&&!ch.classList.contains('obj-furn')) ch.remove(); });
   // Вставляємо прапорці перед датами (або в кінець якщо дат немає)
   const datesEl=row.querySelector('.obj-card-dates');
   flags.forEach(f=>row.insertBefore(buildFlagTag(o,f), datesEl||null));
@@ -3527,7 +3533,7 @@ function updateProgressFlags(o){
     dates.className='obj-card-dates';
     dates.style.cssText='margin-left:auto;display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap';
     dates.innerHTML=(ds?'<span style="color:#888;font-size:10px">→</span> '+ds:'')+(ds&&de?' <span style="opacity:.4">→</span> ':'')+(de?'<span style="filter:grayscale(1)">🏁</span> '+de:'');
-    row.insertBefore(dates,row.querySelector('.obj-gantt-btn')||row.querySelector('.obj-furn'));
+    row.insertBefore(dates,row.querySelector('.obj-furn'));
   }
   row.style.display='flex';
   row.style.marginTop='4px';
