@@ -244,6 +244,23 @@ body{
 .obj-card.completed{opacity:.5;}
 .obj-card.not-inwork{background:#f2f2f7;}
 .obj-card.has-overdue{background:#fff0ef;}
+.obj-gantt-btn{font-family:inherit;font-size:11px;color:var(--text3);background:var(--surface3,rgba(128,128,128,.12));border:none;border-radius:8px;padding:2px 8px;cursor:pointer;flex-shrink:0}
+.obj-gantt-btn:active{opacity:.6}
+.gt-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.gt{min-width:640px;position:relative}
+.gt-row{display:flex;align-items:center;min-height:34px;border-bottom:1px solid var(--border)}
+.gt-lbl{width:190px;flex-shrink:0;padding-right:10px;font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gt-lbl small{display:block;font-size:11px;color:var(--text4)}
+.gt-track{position:relative;flex:1;height:34px}
+.gt-head .gt-track{height:26px}
+.gt-tick{position:absolute;top:0;bottom:0;border-left:1px solid var(--border);font-size:10px;color:var(--text4);padding-left:3px;white-space:nowrap}
+.gt-bar{position:absolute;top:9px;height:16px;border-radius:8px;background:rgba(10,132,255,.25);overflow:hidden}
+.gt-bar i{display:block;height:100%;background:#0a84ff;border-radius:8px 0 0 8px}
+.gt-ms{position:absolute;top:9px;width:14px;height:14px;margin-left:-7px;background:#ff9f0a;transform:rotate(45deg);border-radius:2px}
+.gt-ms.past{background:#8e8e93}
+.gt-today{position:absolute;top:0;bottom:0;width:0;border-left:2px solid #ff3b30;pointer-events:none;z-index:2}
+.gt-today b{position:absolute;top:-1px;left:3px;background:var(--surface);padding:0 2px;font-size:10px;color:#ff3b30;font-weight:700}
+.gt-empty{font-size:14px;color:var(--text4);font-style:italic;padding:12px 0}
 .arch-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px;border-bottom:1px solid var(--border);cursor:pointer}
 .arch-item:active{background:var(--surface3)}
 .arch-name{font-size:17px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1127,6 +1144,9 @@ body.readonly .card-checklist-body { display: none !important; }
           </select>
         </div>
       </div>
+      <div class="form-row" id="nm-kd-row"><label>Дата в канбані</label>
+        <div class="note-edit-date-row"><input id="nm-kdate" type="date" autocomplete="off"></div>
+      </div>
       <div class="form-row"><label>Створено</label><span id="nm-created" style="flex:1;text-align:right;font-size:15px;color:var(--text3)">—</span></div>
       <div class="form-row" id="nm-obj-row" style="display:none">
         <label>Об'єкт</label>
@@ -1172,6 +1192,17 @@ body.readonly .card-checklist-body { display: none !important; }
       <button class="btn-cancel" style="color:var(--red);background:var(--red-bg)" onclick="clResetAll()">Скинути всі галочки</button>
       <button class="btn-save" onclick="closeChecklistSettings()">Готово</button>
     </div>
+  </div>
+</div>
+
+<!-- GANTT -->
+<div class="overlay" id="ganttModal">
+  <div class="modal" style="width:860px;max-width:calc(100vw - 24px)">
+    <div class="modal-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span id="ganttTitle">Канбан</span>
+      <button class="btn-cancel" style="padding:2px 8px" onclick="closeGantt()">✕</button>
+    </div>
+    <div id="ganttBody"></div>
   </div>
 </div>
 
@@ -2404,6 +2435,10 @@ function buildCard(o,i){
       dates.innerHTML=(ds||'')+(ds&&de?' <span style="opacity:.45">→</span> ':'')+(de||'');
       row.appendChild(dates);
     }
+    {const gb=document.createElement('button');gb.className='obj-gantt-btn';gb.type='button';gb.textContent='📊 Канбан';gb.title='Діаграма Ганта: шлях об\'єкта й замітки з датою в канбані';
+     gb.onclick=ev=>{ev.stopPropagation();openGantt(o.id);};
+     gb.addEventListener('mousedown',e=>e.stopPropagation());gb.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+     row.appendChild(gb);}
     {const fz=_furnZone(o);fz.id='furn-zone-'+o.id;row.appendChild(fz);}
     card.appendChild(row);
   }
@@ -2462,6 +2497,12 @@ function buildCard(o,i){
   dtHour.style.cssText='font-family:inherit;font-size:12px;border:none;border-bottom:1px solid var(--border);background:transparent;outline:none;cursor:pointer;color:var(--text);-webkit-appearance:none;appearance:none';
   dtHour.innerHTML='<option value="6">6:00</option><option value="7">7:00</option><option value="8">8:00</option><option value="9" selected>9:00</option><option value="10">10:00</option><option value="11">11:00</option><option value="12">12:00</option><option value="13">13:00</option><option value="14">14:00</option><option value="15">15:00</option><option value="16">16:00</option><option value="17">17:00</option><option value="18">18:00</option><option value="19">19:00</option><option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option>';
   dtWrap.appendChild(dtDate);dtWrap.appendChild(dtHour);
+  const kdWrap=document.createElement('label');
+  kdWrap.style.cssText='display:flex;align-items:center;gap:6px;width:100%;font-size:12px;color:var(--text4)';
+  const kdIn=document.createElement('input');kdIn.type='date';kdIn.className='kd';
+  kdIn.style.cssText=dtDate.style.cssText;
+  kdWrap.appendChild(document.createTextNode('Дата в канбані'));kdWrap.appendChild(kdIn);
+  dtWrap.appendChild(kdWrap);
   dtToggle.onclick=()=>{
     const vis=dtWrap.style.display==='flex';
     dtWrap.style.display=vis?'none':'flex';
@@ -2657,7 +2698,9 @@ async function addObjNoteWithTime(objId,addRow){
   if(!_requireNote()) return;
   const inp=addRow.querySelector('input[placeholder]');
   const text=inp?inp.value.trim():'';if(!text)return;
-  const dtDate=addRow.querySelector('input[type=date]');
+  const dtDate=addRow.querySelector('input[type=date]:not(.kd)');
+  const kdIn=addRow.querySelector('input.kd');
+  const kdate=kdIn?kdIn.value:'';
   const dtHour=addRow.querySelector('select');
   const date=dtDate?dtDate.value:'';
   const hour=dtHour?dtHour.value:'9';
@@ -2665,8 +2708,9 @@ async function addObjNoteWithTime(objId,addRow){
   const ri=objects.findIndex(o=>String(o.id)===String(objId));
   if(ri<0)return;
   if(!objects[ri].notes)objects[ri].notes=[];
-  _pushNote(objects[ri],{text,time});
-  inp.value='';if(dtDate)dtDate.value='';
+  const _nn={text,time};if(kdate)_nn.kdate=kdate;
+  _pushNote(objects[ri],_nn);
+  inp.value='';if(dtDate)dtDate.value='';if(kdIn)kdIn.value='';
   const dtWrap=addRow.querySelector('div');
   if(dtWrap){dtWrap.style.display='none';}
   const dtBtn=addRow.querySelector('button');if(dtBtn)dtBtn.textContent='+ нагадати';
@@ -2824,6 +2868,11 @@ function openNoteModal(ctx){
     _fillNoteTo(objects[ri],n);
     _setHot(!!n.hot,true);
   }
+  { const kr=document.getElementById('nm-kd-row'),ki=document.getElementById('nm-kdate');
+    let kd='';
+    if(ctx.type!=='sticky'){const _ri=objects.findIndex(o=>String(o.id)===String(ctx.objId));kd=(_ri>=0&&objects[_ri].notes[ctx.ni]&&objects[_ri].notes[ctx.ni].kdate)||'';}
+    if(kr)kr.style.display=ctx.type==='sticky'?'none':'';
+    if(ki)ki.value=kd; }
   document.getElementById('nm-created').textContent=fmtFull(created)||'невідомо';
   document.getElementById('nm-text').value=text;
   document.getElementById('nm-date').value=time?time.slice(0,10):'';
@@ -2913,6 +2962,7 @@ async function saveNoteModal(){
     if(ri<0)return;
     objects[ri].notes[noteCtx.ni].text=text;
     objects[ri].notes[noteCtx.ni].time=time;
+    { const kv=document.getElementById('nm-kdate')?.value||''; if(kv) objects[ri].notes[noteCtx.ni].kdate=kv; else delete objects[ri].notes[noteCtx.ni].kdate; }
     if(window._nmHot) objects[ri].notes[noteCtx.ni].hot=true; else delete objects[ri].notes[noteCtx.ni].hot;
     if(_isEditor&&window._nmTo){ // «Кому» змінюється лише коли блок показаний
       const nn=objects[ri].notes[noteCtx.ni],arr=[...window._nmTo];
@@ -3130,6 +3180,79 @@ async function saveCard(){
 }
 
 // ── DELETE CARD ──
+// ── ДІАГРАМА ГАНТА (шлях об'єкта + замітки з «датою в канбані») ──
+function _toDay(raw){
+  if(!raw)return null;raw=String(raw);
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  let d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date(raw);if(isNaN(d))return null;
+  return new Date(d.getFullYear(),d.getMonth(),d.getDate());
+}
+function closeGantt(){document.getElementById('ganttModal').classList.remove('open');}
+function openGantt(objId){
+  const o=objects.find(x=>String(x.id)===String(objId))||archivedObjects.find(x=>String(x.id)===String(objId));
+  if(!o)return;
+  const DAY=86400000,today=_toDay(new Date().toISOString().slice(0,10))||new Date();
+  const t0=new Date();const td=new Date(t0.getFullYear(),t0.getMonth(),t0.getDate());
+  const s=_toDay(o.dateStart),e=_toDay(o.dateEnd);
+  const ms=(o.notes||[]).filter(n=>n&&n.kdate&&_toDay(n.kdate)).map(n=>({n,d:_toDay(n.kdate)})).sort((a,b)=>a.d-b.d);
+  const pts=[td];if(s)pts.push(s);if(e)pts.push(e);ms.forEach(m=>pts.push(m.d));
+  let min=new Date(Math.min(...pts)),max=new Date(Math.max(...pts));
+  min=new Date(min.getTime()-3*DAY);max=new Date(max.getTime()+3*DAY);
+  const span=Math.max(max-min,DAY*7);
+  const pct=d=>((d-min)/span*100);
+  const MONTHS=['січ','лют','бер','кві','тра','чер','лип','сер','вер','жов','лис','гру'];
+  document.getElementById('ganttTitle').textContent='Канбан · '+(o.name||'');
+  const body=document.getElementById('ganttBody');body.innerHTML='';
+  const wrap=document.createElement('div');wrap.className='gt-wrap';
+  const gt=document.createElement('div');gt.className='gt';
+  // шапка: місяці
+  const head=document.createElement('div');head.className='gt-row gt-head';
+  head.innerHTML='<div class="gt-lbl"></div>';
+  const ht=document.createElement('div');ht.className='gt-track';
+  const step=span>DAY*220?3:1;let c=new Date(min.getFullYear(),min.getMonth()+1,1),k=0;
+  if(min.getDate()===1)c=new Date(min.getFullYear(),min.getMonth(),1);
+  for(;c<=max;c=new Date(c.getFullYear(),c.getMonth()+step,1)){
+    const tk=document.createElement('div');tk.className='gt-tick';tk.style.left=pct(c)+'%';
+    tk.textContent=MONTHS[c.getMonth()]+(c.getMonth()===0?' '+String(c.getFullYear()).slice(2):'');ht.appendChild(tk);
+  }
+  head.appendChild(ht);gt.appendChild(head);
+  const rows=[];
+  // рядок шляху об'єкта
+  const path=document.createElement('div');path.className='gt-row';
+  const pl=document.createElement('div');pl.className='gt-lbl';
+  pl.innerHTML='<b>Шлях</b><small></small>';
+  pl.querySelector('small').textContent=(s?fmtDate(o.dateStart):'…')+' → '+(e?fmtDate(o.dateEnd):'…');
+  const pt=document.createElement('div');pt.className='gt-track';
+  if(s&&e){
+    const bar=document.createElement('div');bar.className='gt-bar';
+    bar.style.left=pct(s)+'%';bar.style.width=Math.max(pct(e)-pct(s),.8)+'%';
+    const pv=parseFloat(String(o._progressValue||'').replace('%','').replace(',','.'));
+    const fill=document.createElement('i');fill.style.width=(isNaN(pv)?Math.max(0,Math.min(100,(td-s)/Math.max(e-s,DAY)*100)):Math.min(100,pv))+'%';
+    bar.appendChild(fill);bar.title='Старт → фініш';pt.appendChild(bar);
+  }
+  path.appendChild(pl);path.appendChild(pt);gt.appendChild(path);
+  // віхи-замітки
+  ms.forEach(m=>{
+    const r=document.createElement('div');r.className='gt-row';
+    const l=document.createElement('div');l.className='gt-lbl';
+    l.title=m.n.text||'';
+    const tx=document.createElement('span');tx.textContent=m.n.text||'—';
+    const sm=document.createElement('small');sm.textContent=fmtDate(m.n.kdate);
+    l.appendChild(tx);l.appendChild(sm);
+    const tr=document.createElement('div');tr.className='gt-track';
+    const d=document.createElement('div');d.className='gt-ms'+(m.d<td?' past':'');d.style.left=pct(m.d)+'%';tr.appendChild(d);
+    r.appendChild(l);r.appendChild(tr);gt.appendChild(r);
+  });
+  // лінія «сьогодні» поверх усіх треків
+  const tl=document.createElement('div');tl.className='gt-today';tl.innerHTML='<b>сьогодні</b>';
+  const tlHold=document.createElement('div');tlHold.style.cssText='position:absolute;top:0;bottom:0;left:190px;right:0;pointer-events:none';
+  tl.style.left=pct(td)+'%';tlHold.appendChild(tl);gt.appendChild(tlHold);
+  wrap.appendChild(gt);body.appendChild(wrap);
+  if(!ms.length){const em=document.createElement('div');em.className='gt-empty';em.textContent='Додайте до замітки «Дату в канбані» — вона з\'явиться тут ромбиком у потрібному місці.';body.appendChild(em);}
+  if(!s||!e){const em=document.createElement('div');em.className='gt-empty';em.textContent='Щоб бачити смугу шляху, вкажіть дати початку та завершення в редагуванні картки.';body.appendChild(em);}
+  document.getElementById('ganttModal').classList.add('open');
+}
+
 function _archDate(iso){const d=new Date(iso);return isNaN(d)?'':d.getDate()+'.'+(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2);}
 function updateArchiveBtn(){const b=document.getElementById('archiveBtn');if(b)b.textContent='🗄 Архів'+(archivedObjects.length?' ('+archivedObjects.length+')':'');}
 async function archiveCard(objId){
@@ -3394,7 +3517,7 @@ function updateProgressFlags(o){
   const ds=fmtDate(o.dateStart),de=fmtDate(o.dateEnd);
   const hasDates=!!(ds||de);
   // Очищаємо тільки прапорці, не чіпаємо .obj-card-dates
-  Array.from(row.children).forEach(ch=>{ if(!ch.classList.contains('obj-card-dates')&&!ch.classList.contains('obj-furn')) ch.remove(); });
+  Array.from(row.children).forEach(ch=>{ if(!ch.classList.contains('obj-card-dates')&&!ch.classList.contains('obj-furn')&&!ch.classList.contains('obj-gantt-btn')) ch.remove(); });
   // Вставляємо прапорці перед датами (або в кінець якщо дат немає)
   const datesEl=row.querySelector('.obj-card-dates');
   flags.forEach(f=>row.insertBefore(buildFlagTag(o,f), datesEl||null));
@@ -3404,7 +3527,7 @@ function updateProgressFlags(o){
     dates.className='obj-card-dates';
     dates.style.cssText='margin-left:auto;display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap';
     dates.innerHTML=(ds?'<span style="color:#888;font-size:10px">→</span> '+ds:'')+(ds&&de?' <span style="opacity:.4">→</span> ':'')+(de?'<span style="filter:grayscale(1)">🏁</span> '+de:'');
-    row.insertBefore(dates,row.querySelector('.obj-furn'));
+    row.insertBefore(dates,row.querySelector('.obj-gantt-btn')||row.querySelector('.obj-furn'));
   }
   row.style.display='flex';
   row.style.marginTop='4px';
