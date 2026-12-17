@@ -244,6 +244,23 @@ body{
 .obj-card.completed{opacity:.5;}
 .obj-card.not-inwork{background:#f2f2f7;}
 .obj-card.has-overdue{background:#fff0ef;}
+.bx-card{cursor:default}
+.bx-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.bx-title{font-size:17px;font-weight:700;color:var(--text)}
+.bx-count{font-size:12px;color:var(--text4);background:var(--surface3);border-radius:10px;padding:1px 8px}
+.bx-refresh{margin-left:auto;border:none;background:none;color:var(--text4);font-size:16px;cursor:pointer;padding:2px 6px}
+.bx-row{padding:8px 2px;border-top:1px solid var(--border);cursor:pointer}
+.bx-top{display:flex;gap:10px;align-items:baseline;justify-content:space-between}
+.bx-ttl{font-size:14px;font-weight:600;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.bx-dl{font-size:12px;color:var(--text3);white-space:nowrap;flex-shrink:0}
+.bx-row.soon .bx-dl{color:#d97706;font-weight:600}
+.bx-row.over .bx-dl{color:var(--red);font-weight:700}
+.bx-empty{font-size:13px;line-height:1.4;color:var(--text3);padding:4px 0 2px}
+.bx-meta{font-size:11.5px;color:var(--text4);margin-top:2px}
+.bx-det{margin-top:6px}
+.bx-desc{font-size:13px;line-height:1.4;color:var(--text2);white-space:pre-wrap;max-height:220px;overflow:auto}
+.bx-ft{font-size:11.5px;color:var(--text4);margin-top:6px}
+.bx-open{display:inline-block;margin-top:6px;font-size:12px;color:var(--blue);text-decoration:none}
 .obj-summ{margin-top:8px;padding:7px 9px;border-radius:9px;background:var(--surface3,rgba(128,128,128,.1));cursor:pointer}
 .obj-summ-lbl{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text4);margin-bottom:2px}
 .obj-summ-txt{font-size:12.5px;line-height:1.35;color:var(--text2);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -400,6 +417,23 @@ body.readonly .obj-gantt-ico{display:none!important}
   transition:color .15s;
 }
 .obj-add-note button:hover{color:var(--blue);}
+/* Поле нової замітки й кнопка ↵ — крупніші, легко влучати пальцем (16px — щоб iOS не збільшував сторінку при фокусі) */
+.obj-add-note{gap:8px}
+.obj-add-note>input.note-inp{
+  font-size:16px;height:40px;box-sizing:border-box;padding:0 14px;
+  background:var(--surface3,rgba(120,120,128,.1));border:1.5px solid transparent;border-radius:12px;
+  transition:border-color .15s,background .15s,box-shadow .15s;
+}
+.obj-add-note>input.note-inp::placeholder{color:var(--text3);opacity:.8}
+.obj-add-note>input.note-inp:focus{background:var(--surface,#fff);border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,122,255,.15)}
+.obj-add-note>button.note-go{
+  width:40px;height:40px;padding:0;border-radius:12px;font-size:20px;font-weight:700;line-height:1;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--blue);color:#fff;box-shadow:0 1px 3px rgba(0,122,255,.35);
+  transition:transform .08s,opacity .15s;
+}
+.obj-add-note>button.note-go:hover{color:#fff;opacity:.88}
+.obj-add-note>button.note-go:active{transform:scale(.93)}
 
 /* ── NOTES ZONE (bottom) ── */
 .obj-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:18px;flex-wrap:wrap;}
@@ -2089,6 +2123,7 @@ function _renderObjects(){
       const d=document.createElement('div');d.className='obj-card';d.textContent=o.name||'?';grid.appendChild(d);
     }
   });
+  try{renderBxTasks();}catch(e){console.warn('[bxTasks]',e);}
   if(_focusId!==null) refocus();
 }
 
@@ -2534,9 +2569,9 @@ function buildCard(o,i){
   const addRow=document.createElement('div');addRow.className='obj-add-note';
   addRow.style.flexWrap='wrap';
   const inp=document.createElement('input');
-  inp.placeholder='+ замітка...';
+  inp.className='note-inp';inp.placeholder='+ замітка...';
   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addObjNoteWithTime(o.id,addRow);}};
-  const btn=document.createElement('button');btn.textContent='↵';
+  const btn=document.createElement('button');btn.className='note-go';btn.textContent='↵';btn.title='Додати замітку (Enter)';btn.type='button';
   btn.onclick=()=>addObjNoteWithTime(o.id,addRow);
   // Reminder date+time (hidden by default)
   const dtToggle=document.createElement('button');dtToggle.textContent='+ нагадати';
@@ -2568,6 +2603,14 @@ function buildCard(o,i){
   delBtn.className='edit-only';
   delBtn.style.color='var(--red)';
   delBtn.onclick=()=>archiveCard(o.id);
+  // Escape — скасувати: очистити текст і дати, сховати блок нагадування, зняти фокус
+  addRow.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return;
+    e.preventDefault();e.stopPropagation();
+    inp.value='';dtDate.value='';kdIn.value='';
+    dtWrap.style.display='none';dtToggle.textContent='+ нагадати';
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  });
   addRow.appendChild(inp);addRow.appendChild(btn);addRow.appendChild(dtToggle);addRow.appendChild(editBtn);addRow.appendChild(delBtn);addRow.appendChild(dtWrap);
   addRow.style.marginTop='auto';addRow.style.paddingTop='6px';
   // Prevent drag when interacting with inputs
@@ -3356,6 +3399,91 @@ function ganttDelStage(objId,gid){
   if(!confirm('Видалити етап?'))return;
   const arr=((o._closedFlags&&Array.isArray(o._closedFlags._stages))?o._closedFlags._stages:[]).filter(g=>g.id!==gid);
   _ganttSaveStages(o,arr);openGantt(objId);
+}
+
+// ── Завдання Bitrix24 (де я відповідальний) ──
+let _bxTasks=[];try{_bxTasks=JSON.parse(localStorage.getItem('crm_bxt_v1')||'[]')||[];}catch{_bxTasks=[];}
+let _bxBusy=false,_bxTs=0,_bxOpen={},_bxErr='',_bxLoaded=false;
+const BX_STATUS={'1':'Нове','2':'Нове','3':'Виконується','4':'Чекає контролю','6':'Відкладене'};
+async function loadBitrixTasks(fresh){
+  if(!_isEditor||_bxBusy)return;
+  if(!fresh&&Date.now()-_bxTs<5*60*1000)return;
+  _bxBusy=true;
+  try{
+    const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'getBitrixTasks',userId:733,fresh:!!fresh}),redirect:'follow'});
+    const d=await res.json();
+    if(!d||d.error||!Array.isArray(d.tasks)){
+      const e=d&&d.error?String(d.error):'';
+      _bxErr=e==='no_webhook'?'У скрипті не задано BITRIX_WEBHOOK (Властивості скрипту).'
+        :e==='forbidden'?'Скрипт відмовив у доступі (перевірте ключ власника).'
+        :e==='fetch_failed'?'Скрипт не зміг звернутися до Bitrix24.'
+        :e?'Bitrix24 відповів помилкою: '+e+(/scope|insufficient|ACCESS/i.test(e)?' — додайте вебхуку право «Завдання (task)».':'')
+        :'Скрипт не знає дії getBitrixTasks: вставте новий Code.gs і зробіть НОВЕ розгортання (Deploy → Manage deployments → Edit → New version).';
+      console.warn('[bxTasks]',_bxErr,d);_bxLoaded=true;renderBxTasks();return;
+    }
+    _bxErr='';_bxLoaded=true;
+    _bxTs=Date.now();
+    const same=JSON.stringify(d.tasks)===JSON.stringify(_bxTasks);
+    _bxTasks=d.tasks;
+    try{localStorage.setItem('crm_bxt_v1',JSON.stringify(_bxTasks));}catch{}
+    if(!same||!document.getElementById('bx-tasks-card')||document.querySelector('#bx-tasks-card .bx-empty'))renderBxTasks();
+  }catch(e){console.warn('[bxTasks]',e);}
+  finally{_bxBusy=false;}
+}
+function _bxDays(t){
+  const d=_toDay(t.deadline);if(!d)return null;
+  const n=new Date();n.setHours(0,0,0,0);return Math.round((d-n)/86400000);
+}
+function renderBxTasks(){
+  const grid=document.getElementById('objectsGrid');if(!grid)return;
+  const old=document.getElementById('bx-tasks-card');if(old)old.remove();
+  if(!_isEditor)return;
+  if(_bxErr||(_bxLoaded&&!_bxTasks.length)){
+    const c=document.createElement('div');c.className='obj-card bx-card';c.id='bx-tasks-card';
+    c.innerHTML='<div class="bx-h"><span class="bx-title">Завдання Bitrix</span><button class="bx-refresh" type="button" title="Оновити">↻</button></div><div class="bx-empty"></div>';
+    c.querySelector('.bx-empty').textContent=_bxErr||'Відкритих завдань, де ви відповідальний, немає.';
+    if(_bxErr)c.querySelector('.bx-empty').style.color='var(--red)';
+    c.querySelector('.bx-refresh').onclick=async e=>{e.stopPropagation();await loadBitrixTasks(true);};
+    const own0=grid.querySelector('.own-card');
+    if(own0&&own0.nextSibling)grid.insertBefore(c,own0.nextSibling);else if(own0)grid.appendChild(c);else grid.insertBefore(c,grid.firstChild);
+    return;
+  }
+  if(!_bxTasks.length)return;
+  const dealName={};
+  (objects||[]).forEach(o=>{const m=/\/crm\/deal\/details\/(\d+)/.exec(o.bitrix||'');if(m)dealName[m[1]]=o.name;});
+  const list=_bxTasks.slice().sort((a,b)=>{
+    const da=_toDay(a.deadline),db=_toDay(b.deadline);
+    if(da&&db)return da-db;if(da)return -1;if(db)return 1;return 0;
+  });
+  const card=document.createElement('div');card.className='obj-card bx-card';card.id='bx-tasks-card';
+  const h=document.createElement('div');h.className='bx-h';
+  h.innerHTML='<span class="bx-title">Завдання Bitrix</span><span class="bx-count"></span><button class="bx-refresh" type="button" title="Оновити">↻</button>';
+  h.querySelector('.bx-count').textContent=list.length;
+  h.querySelector('.bx-refresh').onclick=async e=>{e.stopPropagation();e.target.disabled=true;await loadBitrixTasks(true);e.target&&(e.target.disabled=false);};
+  card.appendChild(h);
+  list.forEach(t=>{
+    const n=_bxDays(t);
+    const row=document.createElement('div');row.className='bx-row'+(n!==null&&n<0?' over':n!==null&&n<=2?' soon':'');
+    const top=document.createElement('div');top.className='bx-top';
+    const ti=document.createElement('div');ti.className='bx-ttl';ti.textContent=(t.priority==='2'?'⚑ ':'')+(t.title||'—');
+    const dl=document.createElement('div');dl.className='bx-dl';
+    dl.textContent=n===null?'без терміну':fmtDate(t.deadline)+(n<0?' · '+(-n)+' дн. тому':n===0?' · сьогодні':n===1?' · завтра':'');
+    top.appendChild(ti);top.appendChild(dl);row.appendChild(top);
+    const meta=document.createElement('div');meta.className='bx-meta';
+    const bits=[BX_STATUS[t.status]||'',t.group,t.deals&&t.deals.map(d=>dealName[d]).filter(Boolean).join(', ')].filter(Boolean);
+    meta.textContent=bits.join(' · ');if(bits.length)row.appendChild(meta);
+    const det=document.createElement('div');det.className='bx-det';det.style.display=_bxOpen[t.id]?'block':'none';
+    const body=document.createElement('div');body.className='bx-desc';body.textContent=t.description||'Без опису';det.appendChild(body);
+    const ft=document.createElement('div');ft.className='bx-ft';
+    ft.textContent=[t.creator?'Постановник: '+t.creator:'',t.created?'створено '+fmtDate(String(t.created).slice(0,10)):''].filter(Boolean).join(' · ');
+    if(ft.textContent)det.appendChild(ft);
+    const a=document.createElement('a');a.href=t.url;a.target='_blank';a.rel='noopener';a.className='bx-open';a.textContent='Відкрити в Bitrix';a.onclick=e=>e.stopPropagation();det.appendChild(a);
+    row.appendChild(det);
+    row.onclick=()=>{_bxOpen[t.id]=!_bxOpen[t.id];det.style.display=_bxOpen[t.id]?'block':'none';};
+    card.appendChild(row);
+  });
+  const own=grid.querySelector('.own-card');
+  if(own&&own.nextSibling)grid.insertBefore(card,own.nextSibling);else if(own)grid.appendChild(card);else grid.insertBefore(card,grid.firstChild);
 }
 
 // ── «ІІ сводка» з Bitrix24 ──
@@ -4557,7 +4685,7 @@ document.getElementById('f-inwork').addEventListener('change',function(){
 // ── Старт: два паралельних запити замість трьох послідовних ──
 // apiGet() тепер включає checklist (getAllWithChecklist).
 // loadCalendar() йде паралельно — скорочує загальний час завантаження.
-Promise.allSettled([apiGet(), loadCalendar()]).then(()=>loadSummaries(false));
+Promise.allSettled([apiGet(), loadCalendar()]).then(()=>{loadSummaries(false);loadBitrixTasks(false);});
 
 // visibilitychange — handled inside startAutoRefresh() below; here only calendar
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){loadCalendar();}});
@@ -4851,7 +4979,7 @@ setInterval(()=>{ _progressLoading=false; loadProgress(); },300000);
         navigator.serviceWorker.getRegistration().then(reg=>{if(reg&&reg.active)reg.active.postMessage({type:'check-update',url:location.href.split('#')[0]});}).catch(()=>{});
       }
       _progressLoading=false;
-      await Promise.allSettled([apiGet(),loadCalendar(),loadProgress(),pvPrefetchAll(),watchRefresh(),wxLoad(),loadSummaries(false)]);
+      await Promise.allSettled([apiGet(),loadCalendar(),loadProgress(),pvPrefetchAll(),watchRefresh(),wxLoad(),loadSummaries(false),loadBitrixTasks(false)]);
     }catch(e){console.warn('[ptr]',e);}
     ind.classList.remove('spin');tx.textContent='Оновлено \u2713';
     setTimeout(()=>{hide();busy=false;},700);
