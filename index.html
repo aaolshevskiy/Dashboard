@@ -420,20 +420,20 @@ body.readonly .obj-gantt-ico{display:none!important}
 /* Поле нової замітки й кнопка ↵ — крупніші, легко влучати пальцем (16px — щоб iOS не збільшував сторінку при фокусі) */
 .obj-add-note{gap:8px}
 .obj-add-note>input.note-inp{
-  font-size:16px;height:40px;box-sizing:border-box;padding:0 14px;
-  background:var(--surface3,rgba(120,120,128,.1));border:1.5px solid transparent;border-radius:12px;
-  transition:border-color .15s,background .15s,box-shadow .15s;
+  font-size:16px;height:34px;box-sizing:border-box;padding:0 12px;
+  background:var(--surface3,rgba(120,120,128,.1));border:1.5px solid transparent;border-radius:10px;
+  transition:border-color .15s,background .15s;
 }
 .obj-add-note>input.note-inp::placeholder{color:var(--text3);opacity:.8}
-.obj-add-note>input.note-inp:focus{background:var(--surface,#fff);border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,122,255,.15)}
+.obj-add-note>input.note-inp:focus{background:var(--surface,#fff);border-color:var(--blue)}
 .obj-add-note>button.note-go{
-  width:40px;height:40px;padding:0;border-radius:12px;font-size:20px;font-weight:700;line-height:1;
+  width:34px;height:34px;padding:0;border-radius:10px;font-size:17px;line-height:1;
   display:flex;align-items:center;justify-content:center;
-  background:var(--blue);color:#fff;box-shadow:0 1px 3px rgba(0,122,255,.35);
-  transition:transform .08s,opacity .15s;
+  background:var(--blue-bg,rgba(0,122,255,.1));color:var(--blue);
+  transition:transform .08s,background .15s;
 }
-.obj-add-note>button.note-go:hover{color:#fff;opacity:.88}
-.obj-add-note>button.note-go:active{transform:scale(.93)}
+.obj-add-note>button.note-go:hover{background:rgba(0,122,255,.18);color:var(--blue)}
+.obj-add-note>button.note-go:active{transform:scale(.92)}
 
 /* ── NOTES ZONE (bottom) ── */
 .obj-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:18px;flex-wrap:wrap;}
@@ -2571,30 +2571,8 @@ function buildCard(o,i){
   const inp=document.createElement('input');
   inp.className='note-inp';inp.placeholder='+ замітка...';
   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addObjNoteWithTime(o.id,addRow);}};
-  const btn=document.createElement('button');btn.className='note-go';btn.textContent='↵';btn.title='Додати замітку (Enter)';btn.type='button';
+  const btn=document.createElement('button');btn.className='note-go';btn.textContent='↵';btn.title='Додати замітку (Enter). Нагадування — у вікні редагування замітки';btn.type='button';
   btn.onclick=()=>addObjNoteWithTime(o.id,addRow);
-  // Reminder date+time (hidden by default)
-  const dtToggle=document.createElement('button');dtToggle.textContent='+ нагадати';
-  dtToggle.style.cssText='font-family:inherit;font-size:11px;color:var(--text4);border:none;background:transparent;cursor:pointer;padding:0 2px;text-decoration:underline;flex-shrink:0';
-  const dtWrap=document.createElement('div');
-  dtWrap.style.cssText='display:none;align-items:center;gap:6px;width:100%;padding-top:2px;flex-wrap:wrap';
-  const dtDate=document.createElement('input');dtDate.type='date';
-  dtDate.style.cssText='font-family:inherit;font-size:12px;border:none;border-bottom:1px solid var(--border);background:transparent;outline:none;color:var(--text);-webkit-appearance:none;appearance:none;max-width:140px';
-  const dtHour=document.createElement('select');
-  dtHour.style.cssText='font-family:inherit;font-size:12px;border:none;border-bottom:1px solid var(--border);background:transparent;outline:none;cursor:pointer;color:var(--text);-webkit-appearance:none;appearance:none';
-  dtHour.innerHTML='<option value="6">6:00</option><option value="7">7:00</option><option value="8">8:00</option><option value="9" selected>9:00</option><option value="10">10:00</option><option value="11">11:00</option><option value="12">12:00</option><option value="13">13:00</option><option value="14">14:00</option><option value="15">15:00</option><option value="16">16:00</option><option value="17">17:00</option><option value="18">18:00</option><option value="19">19:00</option><option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option>';
-  dtWrap.appendChild(dtDate);dtWrap.appendChild(dtHour);
-  const kdWrap=document.createElement('label');
-  kdWrap.style.cssText='display:flex;align-items:center;gap:6px;width:100%;font-size:12px;color:var(--text4)';
-  const kdIn=document.createElement('input');kdIn.type='date';kdIn.className='kd';
-  kdIn.style.cssText=dtDate.style.cssText;
-  kdWrap.appendChild(document.createTextNode('Дата в Ганті'));kdWrap.appendChild(kdIn);
-  dtWrap.appendChild(kdWrap);
-  dtToggle.onclick=()=>{
-    const vis=dtWrap.style.display==='flex';
-    dtWrap.style.display=vis?'none':'flex';
-    dtToggle.textContent=vis?'+ нагадати':'− прибрати';
-  };
   // Edit button (hidden in read-only)
   const editBtn=document.createElement('button');editBtn.textContent='✏';editBtn.title='Редагувати';
   editBtn.className='edit-only';
@@ -2603,15 +2581,13 @@ function buildCard(o,i){
   delBtn.className='edit-only';
   delBtn.style.color='var(--red)';
   delBtn.onclick=()=>archiveCard(o.id);
-  // Escape — скасувати: очистити текст і дати, сховати блок нагадування, зняти фокус
-  addRow.addEventListener('keydown',e=>{
+  // Escape — скасувати: очистити текст і зняти фокус
+  inp.addEventListener('keydown',e=>{
     if(e.key!=='Escape')return;
     e.preventDefault();e.stopPropagation();
-    inp.value='';dtDate.value='';kdIn.value='';
-    dtWrap.style.display='none';dtToggle.textContent='+ нагадати';
-    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    inp.value='';inp.blur();
   });
-  addRow.appendChild(inp);addRow.appendChild(btn);addRow.appendChild(dtToggle);addRow.appendChild(editBtn);addRow.appendChild(delBtn);addRow.appendChild(dtWrap);
+  addRow.appendChild(inp);addRow.appendChild(btn);addRow.appendChild(editBtn);addRow.appendChild(delBtn);
   addRow.style.marginTop='auto';addRow.style.paddingTop='6px';
   // Prevent drag when interacting with inputs
   addRow.addEventListener('mousedown',e=>e.stopPropagation());
@@ -2793,22 +2769,13 @@ async function addObjNoteWithTime(objId,addRow){
   if(!_requireNote()) return;
   const inp=addRow.querySelector('input[placeholder]');
   const text=inp?inp.value.trim():'';if(!text)return;
-  const dtDate=addRow.querySelector('input[type=date]:not(.kd)');
-  const kdIn=addRow.querySelector('input.kd');
-  const kdate=kdIn?kdIn.value:'';
-  const dtHour=addRow.querySelector('select');
-  const date=dtDate?dtDate.value:'';
-  const hour=dtHour?dtHour.value:'9';
-  const time=date?date+'T'+String(hour).padStart(2,'0')+':00':'';
+  const time='';
   const ri=objects.findIndex(o=>String(o.id)===String(objId));
   if(ri<0)return;
   if(!objects[ri].notes)objects[ri].notes=[];
-  const _nn={text,time};if(kdate)_nn.kdate=kdate;
+  const _nn={text,time};
   _pushNote(objects[ri],_nn);
-  inp.value='';if(dtDate)dtDate.value='';if(kdIn)kdIn.value='';
-  const dtWrap=addRow.querySelector('div');
-  if(dtWrap){dtWrap.style.display='none';}
-  const dtBtn=addRow.querySelector('button');if(dtBtn)dtBtn.textContent='+ нагадати';
+  inp.value='';
   // Optimistic: render immediately, save in background
   render();renderNotes();renderOverdueZone();
   apiSaveQueued(objects[ri]).catch(e=>console.error(e));
